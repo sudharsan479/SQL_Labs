@@ -14,15 +14,19 @@ export interface WorkspaceCommandCallbacks {
   dropDatabaseByName: (name: string, ifExists: boolean) => Promise<void>;
 }
 
+export interface SqlStatementSpan {
+  sql: string;
+  startOffset: number;
+  endOffset: number;
+}
+
 /**
- * Splits a SQL script into top-level semicolon-delimited chunks while respecting
- * quotes, comments, and BEGIN...END blocks so workspace commands (CREATE DATABASE,
- * USE, DROP DATABASE, SHOW DATABASES, SHOW TABLES, DESCRIBE) can be interleaved
- * with standard SQLite statements in a single Run.
+ * Splits a SQL script into top-level semicolon-delimited statement spans while
+ * respecting quotes, comments, and BEGIN...END blocks.
  */
-export function splitTopLevelSqlChunks(sql: string): string[] {
-  const chunks: string[] = [];
-  let current = '';
+export function splitSqlStatementSpans(sql: string): SqlStatementSpan[] {
+  const spans: SqlStatementSpan[] = [];
+  let chunkStart = 0;
   let inSingle = false;
   let inDouble = false;
   let inBacktick = false;
@@ -30,20 +34,32 @@ export function splitTopLevelSqlChunks(sql: string): string[] {
   let inBlockComment = false;
   let beginDepth = 0;
 
+  const pushChunk = (rawEnd: number, endWithSemicolon: number) => {
+    const raw = sql.slice(chunkStart, rawEnd);
+    const trimmed = raw.trim();
+    if (trimmed.length === 0) return;
+    if (stripLeadingComments(trimmed).length === 0) return;
+
+    const leadWs = raw.length - raw.trimStart().length;
+    const trailWs = raw.length - raw.trimEnd().length;
+    spans.push({
+      sql: trimmed,
+      startOffset: chunkStart + leadWs,
+      endOffset: Math.max(endWithSemicolon, rawEnd - trailWs),
+    });
+  };
+
   for (let i = 0; i < sql.length; i++) {
     const ch = sql[i];
     const next = sql[i + 1] ?? '';
 
     if (inLineComment) {
-      current += ch;
       if (ch === '\n') inLineComment = false;
       continue;
     }
 
     if (inBlockComment) {
-      current += ch;
       if (ch === '*' && next === '/') {
-        current += '/';
         i++;
         inBlockComment = false;
       }
@@ -53,13 +69,11 @@ export function splitTopLevelSqlChunks(sql: string): string[] {
     if (!inSingle && !inDouble && !inBacktick) {
       if (ch === '-' && next === '-') {
         inLineComment = true;
-        current += '--';
         i++;
         continue;
       }
       if (ch === '/' && next === '*') {
         inBlockComment = true;
-        current += '/*';
         i++;
         continue;
       }
@@ -67,29 +81,24 @@ export function splitTopLevelSqlChunks(sql: string): string[] {
 
     if (ch === "'" && !inDouble && !inBacktick) {
       if (inSingle && next === "'") {
-        current += "''";
         i++;
         continue;
       }
       inSingle = !inSingle;
-      current += ch;
       continue;
     }
 
     if (ch === '"' && !inSingle && !inBacktick) {
       inDouble = !inDouble;
-      current += ch;
       continue;
     }
 
     if (ch === '`' && !inSingle && !inDouble) {
       inBacktick = !inBacktick;
-      current += ch;
       continue;
     }
 
     if (!inSingle && !inDouble && !inBacktick) {
-      // Track BEGIN ... END blocks for triggers
       const tail = sql.slice(i);
       if (/^BEGIN\b/i.test(tail) && (i === 0 || !/[a-zA-Z0-9_]/.test(sql[i - 1]))) {
         beginDepth++;
@@ -102,22 +111,47 @@ export function splitTopLevelSqlChunks(sql: string): string[] {
       }
 
       if (ch === ';' && beginDepth === 0) {
-        if (current.trim().length > 0) {
-          chunks.push(current.trim());
-        }
-        current = '';
-        continue;
+        pushChunk(i, i + 1);
+        chunkStart = i + 1;
       }
     }
-
-    current += ch;
   }
 
-  if (current.trim().length > 0) {
-    chunks.push(current.trim());
+  pushChunk(sql.length, sql.length);
+  return spans;
+}
+
+/**
+ * Returns the single SQL statement at or nearest to the given cursor offset.
+ */
+export function findSqlStatementAtOffset(
+  sql: string,
+  offset: number,
+): { span: SqlStatementSpan; index: number; total: number } | null {
+  const spans = splitSqlStatementSpans(sql);
+  if (spans.length === 0) return null;
+  if (spans.length === 1) return { span: spans[0], index: 0, total: 1 };
+
+  for (let i = 0; i < spans.length; i++) {
+    if (offset >= spans[i].startOffset && offset <= spans[i].endOffset) {
+      return { span: spans[i], index: i, total: spans.length };
+    }
   }
 
-  return chunks;
+  // If cursor is on whitespace between statements, pick the next statement;
+  // if past the final statement, pick the final statement.
+  for (let i = 0; i < spans.length; i++) {
+    if (offset < spans[i].startOffset) {
+      return { span: spans[i], index: i, total: spans.length };
+    }
+  }
+
+  const lastIdx = spans.length - 1;
+  return { span: spans[lastIdx], index: lastIdx, total: spans.length };
+}
+
+export function splitTopLevelSqlChunks(sql: string): string[] {
+  return splitSqlStatementSpans(sql).map((s) => s.sql);
 }
 
 function stripLeadingComments(sql: string): string {

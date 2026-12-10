@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import { SQLiteWasmAdapter } from '../src/engine/sqliteWasmAdapter.ts';
 import { formatSqliteError } from '../src/engine/sqlErrorParser.ts';
 import type { DatabaseWorkspaceMeta } from '../src/engine/types.ts';
-import { runSqlWithWorkspaceCommands } from '../src/engine/workspaceCommandRunner.ts';
+import {
+  findSqlStatementAtOffset,
+  runSqlWithWorkspaceCommands,
+} from '../src/engine/workspaceCommandRunner.ts';
 import { MemoryStorageProvider } from '../src/persistence/indexedDbStorage.ts';
 
 test('SQL workspace commands (CREATE DATABASE, USE, SHOW, DESCRIBE, DROP DATABASE) work seamlessly with SQLite queries', async () => {
@@ -129,4 +132,76 @@ test('SQL workspace commands (CREATE DATABASE, USE, SHOW, DESCRIBE, DROP DATABAS
   assert.ok(!mainTables.some((t) => t.name === 'items'));
 
   adapter.dispose();
+});
+
+test('Cursor-aware statement detection isolates SELECT after CREATE TABLE without re-creating table', async () => {
+  const storage = new MemoryStorageProvider();
+  const adapter = new SQLiteWasmAdapter({ storage }, formatSqliteError);
+  await adapter.init({ seedStarter: false });
+
+  const fullScript = `create table sudharsan1(
+  id int,
+  name varchar,
+  email varchar,
+  ph_no int
+);
+
+select * from sudharsan1;`;
+
+  // 1. User first runs the CREATE TABLE statement
+  const createPos = fullScript.indexOf('id int');
+  const firstStmt = findSqlStatementAtOffset(fullScript, createPos);
+  assert.ok(firstStmt);
+  assert.equal(firstStmt.index, 0);
+  assert.equal(firstStmt.total, 2);
+
+  const createRes = await adapter.execute(firstStmt.span.sql);
+  assert.equal(createRes.status, 'success');
+
+  // 2. User places cursor on SELECT below and runs statement at cursor
+  const selectPos = fullScript.indexOf('from sudharsan1');
+  const secondStmt = findSqlStatementAtOffset(fullScript, selectPos);
+  assert.ok(secondStmt);
+  assert.equal(secondStmt.index, 1);
+  assert.equal(secondStmt.total, 2);
+  assert.equal(secondStmt.span.sql, 'select * from sudharsan1');
+
+  const selectRes = await adapter.execute(secondStmt.span.sql);
+  assert.equal(selectRes.status, 'success');
+  assert.deepEqual(selectRes.statements[0].columns, ['id', 'name', 'email', 'ph_no']);
+  assert.deepEqual(selectRes.statements[0].rows, []);
+
+  // 3. Running the entire script again surfaces clear table-already-exists hint
+  const dupRes = await adapter.execute(fullScript);
+  assert.equal(dupRes.status, 'error');
+  assert.match(dupRes.error?.message ?? '', /already exists/i);
+  assert.match(dupRes.error?.hint ?? '', /Run Statement/i);
+
+  adapter.dispose();
+});
+
+test('SQLite adapter falls back to pure-JS sql-asm when WebAssembly is undefined', async () => {
+  const originalWasm = globalThis.WebAssembly;
+  // Simulate restricted environments (e.g. Vercel preview renderer or Lockdown Mode)
+  Object.defineProperty(globalThis, 'WebAssembly', {
+    value: undefined,
+    configurable: true,
+    writable: true,
+  });
+
+  try {
+    const storage = new MemoryStorageProvider();
+    const adapter = new SQLiteWasmAdapter({ storage }, formatSqliteError);
+    await adapter.init({ seedStarter: true });
+    const res = await adapter.execute('SELECT COUNT(*) AS cnt FROM departments;');
+    assert.equal(res.status, 'success');
+    assert.deepEqual(res.statements[0].rows, [[5]]);
+    adapter.dispose();
+  } finally {
+    Object.defineProperty(globalThis, 'WebAssembly', {
+      value: originalWasm,
+      configurable: true,
+      writable: true,
+    });
+  }
 });

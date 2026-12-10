@@ -104,6 +104,22 @@ export function formatSqliteError(
     };
   }
 
+  const tableExistsMatch = /table\s+([^\s;]+)\s+already exists/i.exec(rawMessage);
+  if (tableExistsMatch) {
+    const existingName = tableExistsMatch[1].replace(/^["'`]|["'`]$/g, '');
+    const loc = findTokenLocation(statementText, existingName, statementStartLine);
+
+    return {
+      category: 'Execution Error',
+      message: `Table "${existingName}" already exists.`,
+      rawMessage,
+      query: statementText,
+      line: loc.line,
+      column: loc.column,
+      hint: 'Click Run Statement (Ctrl/Cmd+Enter) to run only the query at your cursor, or use CREATE TABLE IF NOT EXISTS.',
+    };
+  }
+
   const missingColumnMatch = /no such column:\s*([^\s;]+)/i.exec(rawMessage);
   if (missingColumnMatch) {
     const missingCol = missingColumnMatch[1].replace(/^["'`]|["'`]$/g, '');

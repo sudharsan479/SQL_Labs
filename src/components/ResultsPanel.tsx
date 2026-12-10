@@ -387,56 +387,56 @@ export function ResultsPanel({
               </div>
             )}
             <div className="flex-1 overflow-auto">
-              {activeStatement.rows.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center p-6 text-center">
-                  <p className="text-sm font-medium text-slate-800 dark:text-slate-300">
-                    Query returned 0 rows
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Columns: {activeStatement.columns.join(', ')}
-                  </p>
-                </div>
-              ) : (
-                <table className="w-full border-collapse text-left text-xs">
-                  <thead className="sticky top-0 z-10 bg-[#E9EEF5] dark:bg-[#111827] border-b border-slate-300 dark:border-slate-800">
-                    <tr>
-                      <th className="w-12 px-3 py-2 font-mono text-[11px] font-medium text-slate-600 dark:text-slate-400 text-right border-r border-slate-300 dark:border-slate-800/80 select-none">
-                        #
-                      </th>
-                      {activeStatement.columns.map((col, colIdx) => {
-                        const isNumeric = numericFlags[colIdx];
-                        const isSorted = sortCol === colIdx;
-                        return (
-                          <th
-                            key={`${col}-${colIdx}`}
-                            className={`px-3 py-2 font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-200 border-r border-slate-300/80 dark:border-slate-800/70 last:border-r-0 whitespace-nowrap select-none ${
-                              isNumeric ? 'text-right' : 'text-left'
+              <table className="w-full border-collapse text-left text-xs">
+                <thead className="sticky top-0 z-10 bg-[#E9EEF5] dark:bg-[#111827] border-b border-slate-300 dark:border-slate-800">
+                  <tr>
+                    <th className="w-12 px-3 py-2 font-mono text-[11px] font-medium text-slate-600 dark:text-slate-400 text-right border-r border-slate-300 dark:border-slate-800/80 select-none">
+                      #
+                    </th>
+                    {activeStatement.columns.map((col, colIdx) => {
+                      const isNumeric = numericFlags[colIdx];
+                      const isSorted = sortCol === colIdx;
+                      return (
+                        <th
+                          key={`${col}-${colIdx}`}
+                          className={`px-3 py-2 font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-200 border-r border-slate-300/80 dark:border-slate-800/70 last:border-r-0 whitespace-nowrap select-none ${
+                            isNumeric ? 'text-right' : 'text-left'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleSort(colIdx)}
+                            className={`inline-flex items-center gap-1.5 hover:text-blue-700 dark:hover:text-blue-400 transition-colors ${
+                              isNumeric ? 'flex-row-reverse' : ''
                             }`}
                           >
-                            <button
-                              type="button"
-                              onClick={() => handleSort(colIdx)}
-                              className={`inline-flex items-center gap-1.5 hover:text-blue-700 dark:hover:text-blue-400 transition-colors ${
-                                isNumeric ? 'flex-row-reverse' : ''
-                              }`}
-                            >
-                              <span>{col}</span>
-                              {isSorted && sortDir === 'asc' ? (
-                                <ArrowUp className="w-3 h-3 text-blue-700 dark:text-blue-400" />
-                              ) : isSorted && sortDir === 'desc' ? (
-                                <ArrowDown className="w-3 h-3 text-blue-700 dark:text-blue-400" />
-                              ) : (
-                                <ArrowUpDown className="w-3 h-3 text-slate-500 opacity-60" />
-                              )}
-                            </button>
-                          </th>
-                        );
-                      })}
-                    </tr>
-                  </thead>
+                            <span>{col}</span>
+                            {isSorted && sortDir === 'asc' ? (
+                              <ArrowUp className="w-3 h-3 text-blue-700 dark:text-blue-400" />
+                            ) : isSorted && sortDir === 'desc' ? (
+                              <ArrowDown className="w-3 h-3 text-blue-700 dark:text-blue-400" />
+                            ) : (
+                              <ArrowUpDown className="w-3 h-3 text-slate-500 opacity-60" />
+                            )}
+                          </button>
+                        </th>
+                      );
+                    })}
+                  </tr>
+                </thead>
 
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800/70">
-                    {pagedRows.map((row, rIdx) => {
+                <tbody className="divide-y divide-slate-200 dark:divide-slate-800/70">
+                  {activeStatement.rows.length === 0 ? (
+                    <tr className="bg-white dark:bg-[#0B0F17]">
+                      <td
+                        colSpan={activeStatement.columns.length + 1}
+                        className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400"
+                      >
+                        0 rows returned
+                      </td>
+                    </tr>
+                  ) : (
+                    pagedRows.map((row, rIdx) => {
                       const globalRowNum = pageStart + rIdx + 1;
                       return (
                         <tr
@@ -473,10 +473,10 @@ export function ResultsPanel({
                           })}
                         </tr>
                       );
-                    })}
-                  </tbody>
-                </table>
-              )}
+                    })
+                  )}
+                </tbody>
+              </table>
             </div>
 
             {sortedRows.length > PAGE_SIZE && (

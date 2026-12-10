@@ -105,11 +105,33 @@ export class SQLiteWasmAdapter implements SqlEngineAdapter {
   }
 
   private async ensureSqlJs(): Promise<SqlJsStatic> {
-    if (!this.sqlJs) {
-      this.sqlJs = await initSqlJs(
-        this.locateFile ? { locateFile: this.locateFile } : undefined,
-      );
+    if (this.sqlJs) {
+      return this.sqlJs;
     }
+
+    const hasWasm =
+      typeof WebAssembly === 'object' && typeof WebAssembly.instantiate === 'function';
+
+    if (hasWasm) {
+      try {
+        this.sqlJs = await initSqlJs(
+          this.locateFile ? { locateFile: this.locateFile } : undefined,
+        );
+        return this.sqlJs;
+      } catch (wasmErr) {
+        console.warn(
+          'WebAssembly SQLite initialization failed, falling back to pure-JS SQLite:',
+          wasmErr,
+        );
+      }
+    }
+
+    const asmModule = await import('sql.js/dist/sql-asm.js');
+    const initAsm =
+      typeof asmModule.default === 'function'
+        ? asmModule.default
+        : (asmModule as unknown as typeof initSqlJs);
+    this.sqlJs = await initAsm();
     return this.sqlJs;
   }
 
