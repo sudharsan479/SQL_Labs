@@ -20,7 +20,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('QueryLab ErrorBoundary caught:', error, info);
+    console.error('SQL Labs ErrorBoundary caught:', error, info);
   }
 
   render() {
@@ -29,7 +29,7 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="min-h-screen flex items-center justify-center p-6 bg-[#E9EEF5] dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100">
           <div className="max-w-md rounded-lg border border-red-300 dark:border-red-900/60 bg-white dark:bg-[#111827] p-6 space-y-3">
             <h1 className="text-base font-semibold text-red-600 dark:text-red-400">
-              Something went wrong in QueryLab
+              Something went wrong in SQL Labs
             </h1>
             <p className="text-xs text-slate-600 dark:text-slate-400 break-words">
               {this.state.message}

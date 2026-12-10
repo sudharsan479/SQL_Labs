@@ -157,7 +157,7 @@ export function ResultsPanel({
     if (!activeStatement || !activeStatement.isResultSet) return;
     const csv = serializeToCsv(activeStatement.columns, sortedRows);
     const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-    downloadCsvFile(`querylab-results-${timestamp}.csv`, csv);
+    downloadCsvFile(`sqllabs-results-${timestamp}.csv`, csv);
   };
 
   const renderAiDiagnosisBox = () => {

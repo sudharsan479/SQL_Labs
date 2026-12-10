@@ -43,7 +43,7 @@ export async function saveCloudProfile(
   prefs: { activeDatabaseId: string; activeTabId: string; theme: ThemeMode },
 ): Promise<void> {
   if (!supabase) return;
-  const { error } = await supabase.from('querylab_profiles').upsert(
+  const { error } = await supabase.from('sqllabs_profiles').upsert(
     {
       user_id: userId,
       active_database_id: prefs.activeDatabaseId,
@@ -61,17 +61,17 @@ export async function fetchCloudWorkspace(userId: string): Promise<CloudWorkspac
 
   const [profileRes, dbsRes, tabsRes] = await Promise.all([
     supabase
-      .from('querylab_profiles')
+      .from('sqllabs_profiles')
       .select('active_database_id, active_tab_id, theme, updated_at')
       .eq('user_id', userId)
       .maybeSingle(),
     supabase
-      .from('querylab_databases')
+      .from('sqllabs_databases')
       .select('id, name, binary_base64, table_count, updated_at')
       .eq('user_id', userId)
       .limit(50),
     supabase
-      .from('querylab_tabs')
+      .from('sqllabs_tabs')
       .select('id, database_id, title, sql, sort_order, updated_at')
       .eq('user_id', userId)
       .order('sort_order', { ascending: true })
@@ -123,7 +123,7 @@ export async function pushDatabaseToCloud(
   tableCount: number,
 ): Promise<void> {
   if (!supabase) return;
-  const { error } = await supabase.from('querylab_databases').upsert(
+  const { error } = await supabase.from('sqllabs_databases').upsert(
     {
       id: meta.id,
       user_id: userId,
@@ -140,7 +140,7 @@ export async function pushDatabaseToCloud(
 export async function deleteCloudDatabase(userId: string, databaseId: string): Promise<void> {
   if (!supabase) return;
   const { error } = await supabase
-    .from('querylab_databases')
+    .from('sqllabs_databases')
     .delete()
     .eq('user_id', userId)
     .eq('id', databaseId);
@@ -149,7 +149,7 @@ export async function deleteCloudDatabase(userId: string, databaseId: string): P
 
 export async function pushTabToCloud(userId: string, tab: EditorTab): Promise<void> {
   if (!supabase) return;
-  const { error } = await supabase.from('querylab_tabs').upsert(
+  const { error } = await supabase.from('sqllabs_tabs').upsert(
     {
       id: tab.id,
       user_id: userId,
@@ -167,7 +167,7 @@ export async function pushTabToCloud(userId: string, tab: EditorTab): Promise<vo
 export async function deleteCloudTab(userId: string, tabId: string): Promise<void> {
   if (!supabase) return;
   const { error } = await supabase
-    .from('querylab_tabs')
+    .from('sqllabs_tabs')
     .delete()
     .eq('user_id', userId)
     .eq('id', tabId);

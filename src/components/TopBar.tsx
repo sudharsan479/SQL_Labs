@@ -70,7 +70,7 @@ export function TopBar({
             className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            QueryLab
+            SQL Labs
           </span>
         </div>
       </div>

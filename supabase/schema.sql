@@ -1,7 +1,7 @@
 -- Run this SQL once in your Supabase project's SQL Editor (https://supabase.com/dashboard)
--- to enable QueryLab Cloud Sync with strict per-user Row Level Security.
+-- to enable SQL Labs Cloud Sync with strict per-user Row Level Security.
 
-create table if not exists public.querylab_profiles (
+create table if not exists public.sqllabs_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   active_database_id text not null,
   active_tab_id text not null,
@@ -9,7 +9,7 @@ create table if not exists public.querylab_profiles (
   updated_at timestamptz not null default now()
 );
 
-create table if not exists public.querylab_databases (
+create table if not exists public.sqllabs_databases (
   id text not null,
   user_id uuid not null references auth.users(id) on delete cascade,
   name text not null,
@@ -19,7 +19,7 @@ create table if not exists public.querylab_databases (
   primary key (user_id, id)
 );
 
-create table if not exists public.querylab_tabs (
+create table if not exists public.sqllabs_tabs (
   id text not null,
   user_id uuid not null references auth.users(id) on delete cascade,
   database_id text not null,
@@ -30,21 +30,21 @@ create table if not exists public.querylab_tabs (
   primary key (user_id, id)
 );
 
-alter table public.querylab_profiles enable row level security;
-alter table public.querylab_databases enable row level security;
-alter table public.querylab_tabs enable row level security;
+alter table public.sqllabs_profiles enable row level security;
+alter table public.sqllabs_databases enable row level security;
+alter table public.sqllabs_tabs enable row level security;
 
 create policy "Users manage own profile"
-  on public.querylab_profiles for all
+  on public.sqllabs_profiles for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
 create policy "Users manage own databases"
-  on public.querylab_databases for all
+  on public.sqllabs_databases for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
 
 create policy "Users manage own tabs"
-  on public.querylab_tabs for all
+  on public.sqllabs_tabs for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
