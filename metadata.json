@@ -1,0 +1,6 @@
+{
+  "name": "QueryLab",
+  "description": "A browser-based SQL playground powered by SQLite WebAssembly with persistent local workspaces, Monaco editor, schema explorer, and CSV export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
