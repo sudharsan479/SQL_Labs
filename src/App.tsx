@@ -1348,6 +1348,37 @@ function QueryLabWorkspace() {
 }
 
 export default function App() {
+  if (
+    typeof window !== 'undefined' &&
+    window.location.pathname.replace(/\/+$/, '') === '/privacy'
+  ) {
+    return (
+      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 px-6 py-12">
+        <div className="max-w-2xl mx-auto space-y-5">
+          <h1 className="text-2xl font-bold">SQL Labs — Privacy Policy</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            All SQL databases, tables, and editor tabs you create in SQL Labs are stored locally in
+            your browser by default.
+          </p>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            If you choose to sign in with Google or Email, your email and user ID are used solely to
+            authenticate you and sync your private databases and query tabs across sessions. Each
+            user&apos;s data is strictly isolated to their own account.
+          </p>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            Contact: sudharsan4787@gmail.com
+          </p>
+          <a
+            href="/"
+            className="inline-block text-sm font-semibold text-blue-700 dark:text-blue-400 hover:underline"
+          >
+            ← Back to SQL Labs
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <ErrorBoundary>
       <QueryLabWorkspace />
