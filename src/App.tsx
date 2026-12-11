@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { format as formatSql } from 'sql-formatter';
 import {
+  extractOAuthUrlError,
+  getSupabaseClient,
+  initSupabaseClient,
   signOutCloud,
-  supabase,
   type CloudUser,
 } from './cloud/supabaseClient';
 import {
@@ -148,6 +150,7 @@ function QueryLabWorkspace() {
 
   // Supabase Auth & Sync
   const [user, setUser] = useState<CloudUser | null>(null);
+  const [supabaseReady, setSupabaseReady] = useState(() => getSupabaseClient() !== null);
   const [authReady, setAuthReady] = useState(false);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
@@ -313,7 +316,7 @@ function QueryLabWorkspace() {
     async (currentUser: CloudUser) => {
       const storage = storageRef.current;
       const adapter = adapterRef.current;
-      if (!storage || !adapter || !supabase) return;
+      if (!storage || !adapter || !getSupabaseClient()) return;
 
       setSyncStatus('syncing');
       try {
@@ -353,17 +356,31 @@ function QueryLabWorkspace() {
     [activeTabId, tabs, theme],
   );
 
-  // Supabase Auth listener
-  const hasCheckedInitialCloudRef = useRef(false);
+  // Supabase Auth initialization & listener (handles both build-time & /api/config env vars)
+  const checkedUserIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!supabase) {
-      setAuthReady(true);
-      setSyncStatus('local');
-      return;
+    const oauthErr = extractOAuthUrlError();
+    if (oauthErr) {
+      setSyncNotice(`Sign-in error: ${oauthErr}`);
     }
 
     let mounted = true;
-    void supabase.auth.getSession().then(({ data }) => {
+    let unsubscribe: (() => void) | null = null;
+
+    void (async () => {
+      const client = await initSupabaseClient();
+      if (!mounted) return;
+
+      if (!client) {
+        setSupabaseReady(false);
+        setAuthReady(true);
+        setSyncStatus('local');
+        return;
+      }
+
+      setSupabaseReady(true);
+
+      const { data } = await client.auth.getSession();
       if (!mounted) return;
       if (data.session?.user) {
         setUser(toCloudUser(data.session.user));
@@ -371,34 +388,39 @@ function QueryLabWorkspace() {
         setUser(null);
       }
       setAuthReady(true);
-    });
 
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!mounted) return;
-      if (session?.user) {
-        setUser(toCloudUser(session.user));
-        setAuthModalOpen(false);
-      } else {
-        setUser(null);
-        hasCheckedInitialCloudRef.current = false;
-        setSyncStatus('local');
-        setPendingCloudConflict(null);
-      }
-      setAuthReady(true);
-    });
+      const {
+        data: { subscription },
+      } = client.auth.onAuthStateChange((_event, session) => {
+        if (!mounted) return;
+        if (session?.user) {
+          setUser(toCloudUser(session.user));
+          setAuthModalOpen(false);
+          setSyncNotice(null);
+        } else {
+          setUser(null);
+          checkedUserIdRef.current = null;
+          setSyncStatus('local');
+          setLastSyncedAt(null);
+          setPendingCloudConflict(null);
+        }
+        setAuthReady(true);
+      });
+
+      unsubscribe = () => subscription.unsubscribe();
+    })();
 
     return () => {
       mounted = false;
-      subscription.unsubscribe();
+      if (unsubscribe) unsubscribe();
     };
   }, []);
 
-  // Once both Auth and SQL engine are ready, check cloud workspace once
+  // Check cloud workspace whenever active user changes and SQL engine is ready
   useEffect(() => {
-    if (!authReady || !user || !isReady || hasCheckedInitialCloudRef.current || !supabase) return;
-    hasCheckedInitialCloudRef.current = true;
+    if (!authReady || !user || !isReady || !getSupabaseClient()) return;
+    if (checkedUserIdRef.current === user.id) return;
+    checkedUserIdRef.current = user.id;
 
     (async () => {
       setSyncStatus('syncing');
@@ -419,7 +441,7 @@ function QueryLabWorkspace() {
 
   // Debounced auto-sync for active tab & preferences when signed in
   useEffect(() => {
-    if (!user || !isReady || !activeTab || pendingCloudConflict || !supabase) return;
+    if (!user || !isReady || !activeTab || pendingCloudConflict || !getSupabaseClient()) return;
     const timer = window.setTimeout(async () => {
       try {
         setSyncStatus('syncing');
@@ -461,7 +483,7 @@ function QueryLabWorkspace() {
 
   const syncActiveDatabaseSnapshot = useCallback(
     async (dbMeta: DatabaseWorkspaceMeta, updatedTables: TableSummary[]) => {
-      if (!user || !adapterRef.current || !supabase) return;
+      if (!user || !adapterRef.current || !getSupabaseClient()) return;
       try {
         setSyncStatus('syncing');
         const binary = await adapterRef.current.exportBinary();
@@ -1264,6 +1286,7 @@ function QueryLabWorkspace() {
 
       <AuthModal
         isOpen={authModalOpen}
+        supabaseReady={supabaseReady}
         onClose={() => setAuthModalOpen(false)}
         onExportWorkspaceBackup={() => void handleExportWorkspaceBackup()}
         onImportWorkspaceBackup={(file) => void handleImportWorkspaceBackup(file)}

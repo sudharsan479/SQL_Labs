@@ -1,5 +1,5 @@
 import type { DatabaseWorkspaceMeta, EditorTab, ThemeMode } from '../engine/types';
-import { supabase } from './supabaseClient';
+import { getSupabaseClient } from './supabaseClient';
 
 export interface CloudDatabaseSnapshot {
   id: string;
@@ -42,6 +42,7 @@ export async function saveCloudProfile(
   userId: string,
   prefs: { activeDatabaseId: string; activeTabId: string; theme: ThemeMode },
 ): Promise<void> {
+  const supabase = getSupabaseClient();
   if (!supabase) return;
   const { error } = await supabase.from('sqllabs_profiles').upsert(
     {
@@ -57,6 +58,7 @@ export async function saveCloudProfile(
 }
 
 export async function fetchCloudWorkspace(userId: string): Promise<CloudWorkspaceBundle | null> {
+  const supabase = getSupabaseClient();
   if (!supabase) return null;
 
   const [profileRes, dbsRes, tabsRes] = await Promise.all([
@@ -122,6 +124,7 @@ export async function pushDatabaseToCloud(
   binary: Uint8Array,
   tableCount: number,
 ): Promise<void> {
+  const supabase = getSupabaseClient();
   if (!supabase) return;
   const { error } = await supabase.from('sqllabs_databases').upsert(
     {
@@ -138,6 +141,7 @@ export async function pushDatabaseToCloud(
 }
 
 export async function deleteCloudDatabase(userId: string, databaseId: string): Promise<void> {
+  const supabase = getSupabaseClient();
   if (!supabase) return;
   const { error } = await supabase
     .from('sqllabs_databases')
@@ -148,6 +152,7 @@ export async function deleteCloudDatabase(userId: string, databaseId: string): P
 }
 
 export async function pushTabToCloud(userId: string, tab: EditorTab): Promise<void> {
+  const supabase = getSupabaseClient();
   if (!supabase) return;
   const { error } = await supabase.from('sqllabs_tabs').upsert(
     {
@@ -165,6 +170,7 @@ export async function pushTabToCloud(userId: string, tab: EditorTab): Promise<vo
 }
 
 export async function deleteCloudTab(userId: string, tabId: string): Promise<void> {
+  const supabase = getSupabaseClient();
   if (!supabase) return;
   const { error } = await supabase
     .from('sqllabs_tabs')

@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Cloud, Download, LogIn, Upload, X } from 'lucide-react';
 import {
-  isSupabaseConfigured,
+  getIsSupabaseConfigured,
   signInWithEmail,
   signInWithGoogleOAuth,
   signUpWithEmail,
@@ -9,6 +9,7 @@ import {
 
 interface AuthModalProps {
   isOpen: boolean;
+  supabaseReady: boolean;
   onClose: () => void;
   onExportWorkspaceBackup: () => void;
   onImportWorkspaceBackup: (file: File) => void;
@@ -16,6 +17,7 @@ interface AuthModalProps {
 
 export function AuthModal({
   isOpen,
+  supabaseReady,
   onClose,
   onExportWorkspaceBackup,
   onImportWorkspaceBackup,
@@ -30,6 +32,8 @@ export function AuthModal({
 
   if (!isOpen) return null;
 
+  const isConfigured = supabaseReady || getIsSupabaseConfigured();
+
   const handleEmailSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !password) return;
@@ -41,8 +45,12 @@ export function AuthModal({
         await signInWithEmail(email.trim(), password);
         onClose();
       } else {
-        await signUpWithEmail(email.trim(), password);
-        setNotice('Account created. Check your email if confirmation is enabled.');
+        const res = await signUpWithEmail(email.trim(), password);
+        if (!res.needsEmailConfirmation) {
+          onClose();
+        } else {
+          setNotice('Account created! Check your email inbox to confirm, then sign in.');
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Authentication failed.');
@@ -76,7 +84,7 @@ export function AuthModal({
               className="text-base font-semibold text-slate-900 dark:text-slate-100"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              {isSupabaseConfigured ? 'Sign in & Cloud Sync' : 'Workspace Sync & Backup'}
+              {isConfigured ? 'Sign in & Cloud Sync' : 'Workspace Sync & Backup'}
             </h2>
           </div>
           <button
@@ -89,7 +97,7 @@ export function AuthModal({
           </button>
         </div>
 
-        {isSupabaseConfigured ? (
+        {isConfigured ? (
           <>
             <button
               type="button"
@@ -146,7 +154,11 @@ export function AuthModal({
               {mode === 'signin' ? (
                 <button
                   type="button"
-                  onClick={() => setMode('signup')}
+                  onClick={() => {
+                    setError(null);
+                    setNotice(null);
+                    setMode('signup');
+                  }}
                   className="hover:underline text-blue-700 dark:text-blue-400"
                 >
                   Need an account? Create one
@@ -154,7 +166,11 @@ export function AuthModal({
               ) : (
                 <button
                   type="button"
-                  onClick={() => setMode('signin')}
+                  onClick={() => {
+                    setError(null);
+                    setNotice(null);
+                    setMode('signin');
+                  }}
                   className="hover:underline text-blue-700 dark:text-blue-400"
                 >
                   Already have an account? Sign in
@@ -165,16 +181,22 @@ export function AuthModal({
         ) : (
           <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
             <p>
-              To enable standalone <strong>Google &amp; Email Sign-In + Cloud Sync</strong> on Vercel
-              (without Firebase):
+              Supabase credentials are not detected in this deployment yet. To enable multi-user{' '}
+              <strong>Google &amp; Email Sign-In</strong>:
             </p>
             <ol className="list-decimal list-inside space-y-1.5 text-slate-700 dark:text-slate-300">
-              <li>Create a free project at Supabase and enable Google / Email auth.</li>
-              <li>Run the included setup SQL once in Supabase&apos;s browser SQL Editor.</li>
               <li>
                 Add <code className="font-mono">VITE_SUPABASE_URL</code> and{' '}
-                <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> in Vercel&apos;s
-                Environment Variables.
+                <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> in Vercel{' '}
+                <strong>Settings → Environment Variables</strong> (select All Environments).
+              </li>
+              <li>
+                Open Vercel <strong>Deployments</strong> and click <strong>Redeploy</strong> so the
+                live site receives the new variables.
+              </li>
+              <li>
+                In Supabase <strong>Authentication → URL Configuration</strong>, set Site URL to
+                your live Vercel URL.
               </li>
             </ol>
           </div>

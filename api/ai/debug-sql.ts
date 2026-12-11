@@ -1,10 +1,19 @@
 import { GoogleGenAI, Type } from '@google/genai';
 
 export async function POST(request: Request): Promise<Response> {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const rawKey =
+    process.env.GEMINI_API_KEY ||
+    process.env.GOOGLE_API_KEY ||
+    process.env.VITE_GEMINI_API_KEY ||
+    '';
+  const apiKey = rawKey.trim().replace(/^["']|["']$/g, '');
+
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     return Response.json(
-      { error: 'GEMINI_API_KEY is not configured in project environment variables.' },
+      {
+        error:
+          'GEMINI_API_KEY is missing in Vercel. Add GEMINI_API_KEY in Vercel Settings → Environment Variables (for Production & Preview), then click Redeploy.',
+      },
       { status: 503 },
     );
   }

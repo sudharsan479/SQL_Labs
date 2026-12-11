@@ -7,8 +7,16 @@ import { GoogleGenAI, Type } from '@google/genai';
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
+function cleanEnv(val: string | undefined): string {
+  return (val ?? '').trim().replace(/^["']|["']$/g, '');
+}
+
 function getAiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = cleanEnv(
+    process.env.GEMINI_API_KEY ||
+      process.env.GOOGLE_API_KEY ||
+      process.env.VITE_GEMINI_API_KEY,
+  );
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     return null;
   }
@@ -26,11 +34,36 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '512kb' }));
 
+  app.get('/api/config', (_req, res) => {
+    const supabaseUrl = cleanEnv(
+      process.env.VITE_SUPABASE_URL ||
+        process.env.SUPABASE_URL ||
+        process.env.NEXT_PUBLIC_SUPABASE_URL,
+    );
+    const supabaseAnonKey = cleanEnv(
+      process.env.VITE_SUPABASE_ANON_KEY ||
+        process.env.SUPABASE_ANON_KEY ||
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+        process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY,
+    );
+    const geminiKey = cleanEnv(
+      process.env.GEMINI_API_KEY ||
+        process.env.GOOGLE_API_KEY ||
+        process.env.VITE_GEMINI_API_KEY,
+    );
+
+    res.json({
+      supabaseUrl: supabaseUrl.startsWith('http') ? supabaseUrl : '',
+      supabaseAnonKey: supabaseAnonKey.length > 10 ? supabaseAnonKey : '',
+      aiConfigured: Boolean(geminiKey && geminiKey !== 'MY_GEMINI_API_KEY'),
+    });
+  });
+
   app.post('/api/ai/debug-sql', async (req, res) => {
     const ai = getAiClient();
     if (!ai) {
       res.status(503).json({
-        error: 'GEMINI_API_KEY is not configured. Add it in Settings > Secrets to use AI Bug Finder.',
+        error: 'GEMINI_API_KEY is not configured. Add it in environment variables and redeploy.',
       });
       return;
     }
