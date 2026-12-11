@@ -1,6 +1,5 @@
 import {
   Cloud,
-  Database,
   LogIn,
   LogOut,
   Moon,
@@ -10,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { CloudUser } from '../cloud/supabaseClient';
 import type { ThemeMode } from '../engine/types';
+import { SqlLabsLogo } from './SqlLabsLogo';
 
 export type SyncStatus = 'local' | 'syncing' | 'synced' | 'error';
 
@@ -65,7 +65,7 @@ export function TopBar({
           <PanelLeft className="w-4 h-4" />
         </button>
         <div className="flex items-center gap-2 whitespace-nowrap shrink-0">
-          <Database className="w-4 h-4 text-blue-700 dark:text-blue-400 shrink-0" />
+          <SqlLabsLogo className="w-6 h-6 shrink-0" />
           <span
             className="text-base font-bold tracking-tight text-slate-900 dark:text-slate-100"
             style={{ fontFamily: 'var(--font-display)' }}

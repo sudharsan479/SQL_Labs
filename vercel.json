@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/((?!api/|privacy\\.html).*)",
+      "source": "/((?!api/|privacy\\.html|favicon\\.svg).*)",
       "destination": "/index.html"
     }
   ]

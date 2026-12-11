@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
-import { Cloud, Download, LogIn, Upload, X } from 'lucide-react';
+import { Download, LogIn, Upload, X } from 'lucide-react';
 import {
   getIsSupabaseConfigured,
   signInWithEmail,
   signInWithGoogleOAuth,
   signUpWithEmail,
 } from '../cloud/supabaseClient';
+import { SqlLabsLogo } from './SqlLabsLogo';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -78,8 +79,8 @@ export function AuthModal({
     >
       <div className="w-full max-w-md rounded-lg border border-slate-300 dark:border-slate-800 bg-white dark:bg-[#111827] shadow-xl p-6 space-y-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Cloud className="w-4 h-4 text-blue-700 dark:text-blue-400" />
+          <div className="flex items-center gap-2.5">
+            <SqlLabsLogo className="w-5 h-5 shrink-0" />
             <h2
               className="text-base font-semibold text-slate-900 dark:text-slate-100"
               style={{ fontFamily: 'var(--font-display)' }}
